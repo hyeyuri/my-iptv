@@ -1,0 +1,4 @@
+# 将本文件复制为 custom_extra.txt。每行写 频道名,播放URL
+# 只在本机使用 python update_iptv.py --local，切勿提交私人地址。
+# 江门综合,https://media.example.com/jiangmen/index.m3u8
+# 翡翠台,https://media.example.com/jade/index.m3u8
