@@ -10,9 +10,9 @@ site/
 .env
 
 # Generated local data. CI stages reviewed public outputs by name only.
-/my_tv.m3u
-/my_tv_ipv4.m3u
-/my_tv_ipv6.m3u
+
+
+
 /last_run.json
 /history.json
 /my-iptv.zip
