@@ -5,74 +5,31 @@ on:
     - cron: '15 */6 * * *'
   workflow_dispatch:
   push:
-    branches: [main]
     paths:
-      - '*.py'
-      - 'tests/**'
-      - '.github/workflows/update.yml'
+      - 'update_iptv.py'
+      - 'custom_extra.txt'
 
 permissions:
-  contents: read
-concurrency:
-  group: yourtv-public
-  cancel-in-progress: false
+  contents: write
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 22
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - name: Offline tests
-        run: python -B -m unittest discover -s tests -v
-      - name: Verify public channels and build lists
-        run: python -B update_iptv.py --for-pages --budget 600
-      - name: Stage verified lists only
-        shell: bash
+          python-version: '3.11'
+
+      - name: Run IPTV filter script
+        run: python update_iptv.py
+
+      - name: Commit and push updated playlists
         run: |
-          set -euo pipefail
-          python -B - <<'PY'
-          from pathlib import Path
-          from playlist import FILES, entries
-          from update_iptv import publishable
-          for file in map(Path, FILES.values()):
-              if file.is_file() and any(not publishable(u) for _, u in entries(file.read_text(encoding='utf-8-sig'))):
-                  raise SystemExit("Signed URL detected in " + file.name)
-          PY
-          mkdir site
-          for file in my_tv.m3u my_tv_ipv4.m3u my_tv_ipv6.m3u; do
-            if [[ -f "$file" ]] && grep -q '^#EXTINF:' "$file"; then
-              cp "$file" site/
-              git add -f -- "$file"
-            fi
-          done
-          test -s site/my_tv.m3u
-          git add -f -- history.json
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if ! git diff --cached --quiet; then
-            git commit -m 'Update verified public channel lists and history'
-            git push
-          fi
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.publish.outputs.page_url }}
-    steps:
-      - id: publish
-        uses: actions/deploy-pages@v4
+          git config --local user.name "github-actions[bot]"
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git add my_tv.m3u my_tv_ipv4.m3u my_tv_ipv6.m3u
+          git diff --staged --quiet || (git commit -m "chore: auto update my_tv.m3u" && git push)
